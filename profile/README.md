@@ -1,71 +1,274 @@
 # AXVORA
 
-**The composable Rust ecosystem.**
+**The composable application ecosystem for Rust.**
 
-*Build modular. Deploy independently.*
+Independent libraries. Unified contracts. Flexible deployment.
 
-[Get Started](https://github.com/axvora-rs/axvora#quickstart) · [Framework](https://github.com/axvora-rs/axvora) · [Examples](https://github.com/axvora-rs/integration/tree/main/examples/minimal)
+[Framework](https://github.com/axvora-rs/axvora) · [Quickstart](https://github.com/axvora-rs/axvora#quickstart) · [Examples](https://github.com/axvora-rs/integration) · [Repositories](https://github.com/orgs/axvora-rs/repositories)
 
 ---
 
-## Infrastructure that adapts to your architecture.
+## Application infrastructure, without architectural lock-in.
 
-AXVORA is an open-source ecosystem of composable Rust libraries for building modular, secure and AI-enabled applications.
+AXVORA provides a modular foundation for building backend applications, distributed systems and AI-enabled services in Rust.
 
-Start with a single application. Add capabilities when needed. Deploy services independently as your architecture evolves.
+Rather than coupling business logic to a specific runtime, database or infrastructure provider, AXVORA separates application contracts, service composition and infrastructure implementations.
 
-Built on Rust, Axum and Tokio. Designed around explicit contracts, replaceable providers and independent libraries.
+Use individual libraries in an existing Rust application or combine them into a complete application framework.
 
-## The Ecosystem
+## Architecture
 
-### Application Infrastructure
+```mermaid
+flowchart TB
+    APP["Business Logic & Application Services"]
 
-| Project | Description |
+    APP --> FACADE["AXVORA Framework"]
+    APP --> LIBS["Independent Libraries"]
+
+    FACADE --> RUNTIME["Application Runtime"]
+    FACADE --> LIBS
+    RUNTIME --> LIBS
+
+    subgraph LIBS["Capability Libraries"]
+        DATA["Data"]
+        ID["Identity"]
+        AI["AI"]
+        CRYPTO["Crypto"]
+        MSG["Messaging"]
+        STORAGE["Storage"]
+        ENT["Enterprise"]
+    end
+
+    LIBS --> FOUNDATION["Shared Contracts & Foundation"]
+
+    FOUNDATION --> RUST["Rust"]
+
+    style APP fill:#312e81,color:#ffffff,stroke:#6366f1
+    style FACADE fill:#4f46e5,color:#ffffff,stroke:#6366f1
+    style FOUNDATION fill:#312e81,color:#ffffff,stroke:#6366f1
+```
+
+AXVORA is organized around four architectural boundaries:
+
+| Layer | Responsibility |
 | :--- | :--- |
-| [AXVORA](https://github.com/axvora-rs/axvora) | Application framework and developer experience |
-| [Foundation](https://github.com/axvora-rs/foundation) | Shared types, error handling and core contracts |
-| [Runtime](https://github.com/axvora-rs/runtime) | Service composition, lifecycle and communication |
-| [Data](https://github.com/axvora-rs/data) | Database abstraction, transactions and migrations |
-| [Messaging](https://github.com/axvora-rs/messaging) | Events, durable messaging and background execution |
-| [Storage](https://github.com/axvora-rs/storage) | Unified object storage and infrastructure providers |
+| Foundation | Shared types, service contracts, context and error conventions |
+| Capabilities | Independently usable infrastructure libraries |
+| Runtime | Service composition, dependency validation and lifecycle management |
+| Framework | Unified application configuration, feature composition and developer tooling |
+
+Dependencies flow toward shared contracts. Concrete infrastructure is selected at the composition boundary.
+
+The diagram describes the target architecture. Individual capability maturity is documented in its repository.
+
+## One application model. Multiple deployment topologies.
+
+Start with a modular monolith. Introduce independent services when scaling, isolation or operational requirements justify them.
+
+```mermaid
+flowchart LR
+    subgraph A["Modular Monolith"]
+        direction TB
+        A1["Orders"]
+        A2["Billing"]
+        A3["Documents"]
+        A1 --> A2
+        A2 --> A3
+    end
+
+    subgraph B["Hybrid"]
+        direction TB
+        B1["Orders + Documents"]
+        B2["Billing Service"]
+        B1 <-->|"Transport"| B2
+    end
+
+    subgraph C["Distributed Services"]
+        direction TB
+        C1["Orders Service"]
+        C2["Billing Service"]
+        C3["Documents Service"]
+        C1 <-->|"Transport"| C2
+        C2 <-->|"Transport"| C3
+    end
+
+    A -->|"Extract"| B
+    B -->|"Scale independently"| C
+```
+
+The objective is to preserve application contracts and business logic across deployment models while keeping network boundaries, consistency guarantees and failure behavior explicit.
+
+| Topology | Typical use case |
+| :--- | :--- |
+| Embedded | Simple deployment and shared process resources |
+| Standalone | Independent service ownership and scaling |
+| Hybrid | Incremental migration toward distributed infrastructure |
+
+## Provider-independent infrastructure
+
+Application code depends on explicit capability contracts rather than concrete infrastructure implementations.
+
+```mermaid
+flowchart TD
+    APP["Application Use Cases"]
+    APP --> DB["Database Contract"]
+    APP --> STORE["Storage Contract"]
+    APP --> MODEL["Model Provider Contract"]
+
+    DB --> PG["PostgreSQL"]
+    DB --> SQLITE["SQLite"]
+    DB --> MYSQL["MySQL"]
+
+    STORE --> FS["Filesystem"]
+    STORE --> S3["S3-compatible"]
+    STORE --> AZURE["Azure Blob"]
+
+    MODEL --> LOCAL["Ollama"]
+    MODEL --> CLOUD["OpenAI-compatible"]
+
+    style APP fill:#312e81,color:#ffffff,stroke:#6366f1
+```
+
+Providers expose their own capabilities and constraints. AXVORA does not assume that different engines, protocols or model providers offer identical behavior.
+
+Infrastructure providers are optional. Applications should only include the dependencies they actually require.
+
+See individual repositories for supported configurations and verification status.
+
+## The ecosystem
+
+### Core Infrastructure
+
+| Repository | Technical scope |
+| :--- | :--- |
+| [axvora](https://github.com/axvora-rs/axvora) | Framework facade, feature composition, CLI and application scaffolding |
+| [foundation](https://github.com/axvora-rs/foundation) | Shared types, contracts and foundational abstractions |
+| [runtime](https://github.com/axvora-rs/runtime) | Application host, lifecycle, service dependencies and communication |
+| [data](https://github.com/axvora-rs/data) | Database providers, transactions, migrations and structured queries |
+
+### Distributed Infrastructure
+
+| Repository | Technical scope |
+| :--- | :--- |
+| [messaging](https://github.com/axvora-rs/messaging) | Transactional outbox/inbox, event delivery, durable jobs and workers |
+| [storage](https://github.com/axvora-rs/storage) | Streaming object storage, filesystem and cloud storage adapters |
+| [enterprise](https://github.com/axvora-rs/enterprise) | Documents, notifications, workflows, calendars and application capabilities |
 
 ### Security & Intelligence
 
-| Project | Description |
+| Repository | Technical scope |
 | :--- | :--- |
-| [Identity](https://github.com/axvora-rs/identity) | Authentication, authorization and tenant isolation |
-| [Crypto](https://github.com/axvora-rs/crypto) | Crypto-agile infrastructure, encryption and key management |
-| [AI](https://github.com/axvora-rs/ai) | Model providers, agents, MCP, retrieval and memory |
+| [identity](https://github.com/axvora-rs/identity) | Authentication, authorization, RBAC, ABAC and multi-tenancy |
+| [crypto](https://github.com/axvora-rs/crypto) | Cryptographic policy, envelope encryption, KMS and post-quantum capabilities |
+| [ai](https://github.com/axvora-rs/ai) | Model providers, routing, agents, MCP, A2A, retrieval and memory |
 
 ### Developer Platform
 
-| Project | Description |
+| Repository | Technical scope |
 | :--- | :--- |
-| [Enterprise](https://github.com/axvora-rs/enterprise) | Documents, workflows, notifications and business capabilities |
-| [Harness](https://github.com/axvora-rs/harness) | Agentic engineering and executable verification |
-| [Studio](https://github.com/axvora-rs/studio) | Developer tooling and graphical exploration |
-| [Integration](https://github.com/axvora-rs/integration) | Ecosystem compatibility and integration testing |
+| [harness](https://github.com/axvora-rs/harness) | Structured requirements, agentic engineering, quality gates and verification evidence |
+| [integration](https://github.com/axvora-rs/integration) | Cross-library compatibility, reference applications and integration tests |
+| [studio](https://github.com/axvora-rs/studio) | Planned graphical developer experience and architecture exploration |
 
-## Engineering Principles
+## Security across application boundaries
 
-**Composable by design.** Use individual libraries or compose a complete application.
+Security is treated as an application-wide architectural concern rather than an isolated middleware feature.
 
-**Infrastructure independent.** Choose providers without embedding infrastructure decisions into business logic.
+```mermaid
+flowchart TD
+    REQ["Incoming Request / Tool Invocation"]
+    REQ --> AUTH["Authentication"]
+    AUTH --> CTX["Principal & Tenant Context"]
+    CTX --> POLICY["Authorization Policy"]
+    POLICY --> OP["Application Operation"]
+    OP --> DATA["Tenant-scoped Data"]
+    OP --> STORAGE["Scoped Storage"]
+    OP --> AI["Authorized AI Tools"]
+    DATA --> CRYPTO["Cryptographic Protection"]
+    STORAGE --> CRYPTO
+    OP --> AUDIT["Audit & Observability"]
 
-**Deployment independent.** Design for modular monoliths, standalone services and hybrid deployments.
+    style POLICY fill:#312e81,color:#ffffff,stroke:#6366f1
+    style CRYPTO fill:#312e81,color:#ffffff,stroke:#6366f1
+```
 
-**Security conscious.** Make authorization, tenant boundaries and cryptographic policies explicit.
+The security architecture combines:
 
-**Evidence driven.** Verify capabilities through reproducible tests rather than marketing claims.
+- Explicit authentication and authorization boundaries.
+- Tenant-scoped capability interfaces.
+- Cryptographic policy and external key management.
+- Bounded AI execution and authorized tool invocation.
+- Structured diagnostics and sensitive-data redaction.
 
-## Project Status
+This is the intended integration model. Security guarantees apply only to verified implementations and operations routed through the relevant enforcement boundaries.
 
-AXVORA is under active development. Public APIs may change, and production readiness varies across capabilities.
+## AI as an application capability
 
-Explore the individual repositories for implementation details, compatibility information and verification evidence.
+AI integrates with application services through explicit provider, retrieval and tool contracts rather than bypassing ordinary business logic.
+
+```mermaid
+flowchart LR
+    APP["Application"] --> GATEWAY["Model Gateway"]
+    GATEWAY --> LOCAL["Local Models"]
+    GATEWAY --> CLOUD["Cloud Models"]
+
+    APP --> AGENT["Bounded Agent Runtime"]
+    AGENT --> POLICY["Authorization"]
+    POLICY --> TOOLS["Tool Registry"]
+    TOOLS --> OPS["Business Operations"]
+
+    AGENT --> RAG["Retrieval & Memory"]
+    AGENT --> MCP["MCP / A2A"]
+```
+
+AXVORA AI is designed to support model-independent applications, local and remote inference, structured outputs, retrieval, bounded agents and protocol interoperability.
+
+AI remains optional. Business services must remain usable without a model provider.
+
+## Engineering & Verification
+
+AXVORA distinguishes between implementation and verification.
+
+```mermaid
+flowchart LR
+    REQ["Requirements"] --> IMP["Implementation"]
+    IMP --> TEST["Component Tests"]
+    TEST --> CONF["Provider Conformance"]
+    CONF --> INT["Ecosystem Integration"]
+    INT --> RELEASE["Release Verification"]
+```
+
+Verification includes, where applicable:
+
+| Quality gate | Purpose |
+| :--- | :--- |
+| Architecture | Dependency boundaries and service contracts |
+| Feature matrix | Independent and combined Cargo features |
+| Conformance | Provider-specific behavior and compatibility |
+| Security | Dependency auditing and security regression checks |
+| Integration | Cross-repository and application-level behavior |
+| Release | Package integrity and reproducible verification |
+
+The Engineering Harness connects requirements, implementation tasks and verification evidence to support both human and AI-assisted development.
+
+## Getting started
+
+Explore the framework and reference applications:
+
+- [AXVORA Framework](https://github.com/axvora-rs/axvora)
+- [Minimal HTTP application](https://github.com/axvora-rs/integration/tree/main/examples/minimal)
+- [Integration and reference applications](https://github.com/axvora-rs/integration)
+
+Individual libraries are designed to remain usable outside the AXVORA runtime.
+
+## Project status
+
+AXVORA is under active development. Public APIs, provider compatibility and deployment capabilities may evolve.
+
+Compilation, fixture-based tests and live infrastructure verification represent different evidence levels. Production readiness must be evaluated for the specific capability and configuration.
 
 ---
 
-**Built with Rust. Designed for developers.**
+**Build the application. Compose the infrastructure.**
 
-Open source · Apache-2.0
+Rust · Open Source · Apache-2.0
