@@ -9,7 +9,7 @@
 ## Layout (platform repo: `axvora-rs/.github`)
 - `.github/workflows/rust-ci.yml` - reusable Rust validation (fmt, audit, deny, check, clippy, test/nextest, doctest, docs, feature matrix, MSRV, package/semver).
 - `.github/workflows/rust-release-readiness.yml` - reusable package dry-run/readiness.
-- `.github/workflows/rust-publish.yml` - reusable Trusted Publishing (OIDC) with verify + package-check + publish gates.
+- `.github/workflows/rust-publish.yml` - reusable Trusted Publishing (OIDC): dry-run + publish; callers compose the `rust-ci` verify job first.
 - `.github/workflows/workflow-lint.yml` - actionlint for this repo.
 
 ## Consumer pattern (per repo)
@@ -19,7 +19,10 @@ jobs:
     uses: axvora-rs/.github/.github/workflows/rust-ci.yml@<pinned-sha> # v1
     with:
       msrv: '1.94.0'
-      all-features: true
+      check-all-features: true
+      clippy-all-features-targets: '--lib'
+      test-all-features: true
+      doc-all-features: true
       feature-matrix: '["cargo check -p axvora-storage --features s3"]'
 ```
 Pin to immutable SHA (tag comment). Bump via Dependabot/Renovate.
@@ -28,7 +31,7 @@ Pin to immutable SHA (tag comment). Bump via Dependabot/Renovate.
 - **PR/push:** fmt, clippy, check (locked), tests, doctests, docs, cargo-deny (licenses+advisories), cargo-audit, relevant feature combos, MSRV check. Concurrency cancels superseded runs.
 - **main/master:** same + optional broader matrix/coverage (repo opt-in).
 - **Scheduled (opt-in):** extended advisories/MSRV/cross-platform; mutation/fuzz only where value proven.
-- **Release/publish:** verify + metadata + semver-checks + `cargo publish --dry-run` before OIDC token; publish only on allowed branch, `environment: crates-io`, `id-token: write` scoped to publish job.
+- **Release/publish:** caller runs `rust-ci` verify, then `rust-publish` (metadata + `cargo publish --dry-run` before OIDC token); publish only on the allowed branch, `id-token: write` scoped to the publish job. No `environment` is set so crates.io Trusted Publishing claims (repository, `workflow_ref` filename, environment) stay unchanged.
 
 ## Security
 - Workflow/job `permissions: contents: read` by default; `id-token: write` only publish job.
@@ -38,6 +41,7 @@ Pin to immutable SHA (tag comment). Bump via Dependabot/Renovate.
 - Secrets never logged; tokens masked.
 - cargo-deny bans unknown registries/git; advisories checked.
 - Trusted Publishing (OIDC) only; no long-lived crates.io token.
+- crates.io validates the OIDC `workflow_ref` claim. For reusable workflows GitHub reports the *caller* workflow there, so each consumer's caller file must keep the filename registered in crates.io (`trusted-publish.yml`) and must not add an `environment` unless crates.io is configured with one.
 
 ## Caching
 - `Swatinem/rust-cache` keyed by toolchain + OS + job key; save only on default branch.
