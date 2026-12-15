@@ -267,10 +267,8 @@ jobs:
         shell: bash
         env:
           MSRV: ${{ inputs.msrv }}
-          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
           EXTRA_ARGS: ${{ inputs.extra-check-args }}
         run: |
           args=()
-          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
           if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
-          cargo +"$MSRV" check --workspace --all-targets "${args[@]}" --locked
+          cargo +"$MSRV" check --workspace --all-targets --all-features "${args[@]}" --locked
