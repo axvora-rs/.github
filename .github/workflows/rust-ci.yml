@@ -133,6 +133,17 @@ jobs:
         if: inputs.deny
         run: cargo deny check advisories
 
+      - name: Check
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo check --workspace --all-targets "${args[@]}" --locked
+
       - name: Clippy (default targets)
         shell: bash
         env:
