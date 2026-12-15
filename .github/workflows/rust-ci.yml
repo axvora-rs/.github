@@ -49,15 +49,20 @@ on:
         type: boolean
         default: true
       package-args:
-        description: Extra args for cargo package --list (e.g. --all-features --allow-dirty)
+        description: Extra args for cargo package (e.g. --all-features)
         required: false
         type: string
         default: ''
-      run-doc-tests:
-        description: Run doctests separately (needed when nextest is used)
+      package-verify:
+        description: Run cargo package (compile/verify the archive) instead of cargo package --list
         required: false
         type: boolean
         default: false
+      run-doc-tests:
+        description: Run doctests separately when nextest is used (cargo test already includes them otherwise)
+        required: false
+        type: boolean
+        default: true
       use-nextest:
         description: Use cargo-nextest for tests
         required: false
@@ -83,8 +88,8 @@ on:
         required: false
         type: string
         default: ''
-      feature-matrix:
-        description: JSON array of cargo check command strings for feature combos
+      feature-checks:
+        description: 'JSON array of structured feature checks, e.g. [{"package":"axvora-db","features":"sqlite"}]'
         required: false
         type: string
         default: '[]'
@@ -258,26 +263,36 @@ jobs:
           if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
           cargo doc --workspace "${args[@]}" --no-deps --locked
 
-      - name: Feature matrix
-        if: inputs.feature-matrix != '[]'
+      - name: Feature checks
+        if: inputs.feature-checks != '[]'
         shell: bash
         env:
-          FEATURE_MATRIX: ${{ inputs.feature-matrix }}
+          FEATURE_CHECKS: ${{ inputs.feature-checks }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json, os, subprocess, sys
-          cmds = json.loads(os.environ['FEATURE_MATRIX'])
-          if not isinstance(cmds, list) or not all(isinstance(c, str) and c.strip() for c in cmds):
-              print('feature-matrix must be a JSON array of non-empty strings', file=sys.stderr)
-              sys.exit(2)
-          for cmd in cmds:
-              print(f'+ {cmd}', flush=True)
-              subprocess.run(cmd, shell=True, check=True, executable='/bin/bash')
+          checks = json.loads(os.environ['FEATURE_CHECKS'])
+          if not isinstance(checks, list):
+              sys.exit('feature-checks must be a JSON array')
+          for item in checks:
+              if not isinstance(item, dict):
+                  sys.exit('each feature check must be an object')
+              package = item.get('package')
+              features = item.get('features')
+              if not isinstance(package, str) or not package:
+                  sys.exit('each feature check needs a non-empty string "package"')
+              cmd = ['cargo', 'check', '-p', package]
+              if features is not None:
+                  if not isinstance(features, str) or not features:
+                      sys.exit('"features" must be a non-empty string when present')
+                  cmd += ['--features', features]
+              print('+ ' + ' '.join(cmd), flush=True)
+              subprocess.run(cmd, check=True)
           PY
 
       - name: Package list (workspace)
-        if: inputs.package == ''
+        if: inputs.package == '' && !inputs.package-verify
         shell: bash
         env:
           PACKAGE_ARGS: ${{ inputs.package-args }}
@@ -286,7 +301,7 @@ jobs:
           cargo package --list --workspace ${PACKAGE_ARGS} --locked
 
       - name: Package list (crate)
-        if: inputs.package != ''
+        if: inputs.package != '' && !inputs.package-verify
         shell: bash
         env:
           PACKAGE: ${{ inputs.package }}
@@ -294,6 +309,25 @@ jobs:
         run: |
           # shellcheck disable=SC2086
           cargo package --list --package "$PACKAGE" ${PACKAGE_ARGS} --locked
+
+      - name: Package verify (workspace)
+        if: inputs.package == '' && inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --workspace ${PACKAGE_ARGS} --locked
+
+      - name: Package verify (crate)
+        if: inputs.package != '' && inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --package "$PACKAGE" ${PACKAGE_ARGS} --locked
 
       - name: Install cargo-semver-checks
         if: inputs.semver != ''
