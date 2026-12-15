@@ -23,15 +23,16 @@ jobs:
       clippy-all-features-targets: '--lib'
       test-all-features: true
       doc-all-features: true
-      feature-matrix: '["cargo check -p axvora-storage --features s3"]'
+      feature-checks: |
+        [{"package":"axvora-storage","features":"s3"}]
 ```
-Pin to immutable SHA (tag comment). Bump via Dependabot/Renovate.
+`feature-checks` is a JSON array of `{package, features}` objects. The reusable workflow invokes Cargo directly (without a shell) and passes `--locked` to every feature check. Pin to an immutable SHA (tag comment); bump via Dependabot/Renovate.
 
 ## Validation strategy
 - **PR/push:** fmt, clippy, check (locked), tests, doctests, docs, cargo-deny (licenses+advisories), cargo-audit, relevant feature combos, MSRV check. Concurrency cancels superseded runs.
 - **main/master:** same + optional broader matrix/coverage (repo opt-in).
 - **Scheduled (opt-in):** extended advisories/MSRV/cross-platform; mutation/fuzz only where value proven.
-- **Release/publish:** caller runs `rust-ci` verify, then `rust-publish` (metadata + `cargo publish --dry-run` before OIDC token); publish only on the allowed branch, `id-token: write` scoped to the publish job. No `environment` is set so crates.io Trusted Publishing claims (repository, `workflow_ref` filename, environment) stay unchanged.
+- **Release/publish:** only the dedicated `trusted-publish.yml` caller exposes `workflow_dispatch`; ordinary CI, `pull_request`, and merge validation never call it. The caller runs `rust-ci` verify, then `rust-publish` (metadata + `cargo publish --dry-run` before OIDC token); publish only on the allowed default branch, with `id-token: write` scoped to the publish job. No `environment` is set so crates.io Trusted Publishing claims (repository, `workflow_ref` filename, environment) stay unchanged.
 
 ## Security
 - Workflow/job `permissions: contents: read` by default; `id-token: write` only publish job.
@@ -51,12 +52,14 @@ Pin to immutable SHA (tag comment). Bump via Dependabot/Renovate.
 - `integration` repo keeps custom workflow (services/real providers) but uses shared setup/action conventions, SHA pins, cache, prebuilt tools, locked builds, and immutable dependency refs for snapshots.
 - Dependency graph drives release order (foundation -> data/identity/crypto/storage/messaging/runtime/enterprise/ai -> axvora -> integration).
 
-## Release order (derived from Cargo manifests)
-1. foundation (axvora-core)
-2. identity, data, crypto (parallel after foundation where independent)
-3. messaging, storage, runtime, enterprise, ai (per manifest deps)
-4. axvora
-5. integration (non-published test fixtures)
+## CI/CD rollout order
+1. Platform `.github`
+2. foundation
+3. identity, data, crypto
+4. messaging, storage, runtime, enterprise, ai
+5. axvora
+6. harness
+7. integration
 
 ## Governance (recommended)
 - Required checks: `validate` (or repo-specific job name kept stable) + workflow-lint.
