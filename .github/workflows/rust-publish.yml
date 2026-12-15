@@ -69,7 +69,6 @@ jobs:
     if: github.ref == format('refs/heads/{0}', inputs.publish-branch)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: crates-io
     permissions:
       contents: read
       id-token: write
