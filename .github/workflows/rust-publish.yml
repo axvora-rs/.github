@@ -1,0 +1,116 @@
+name: Rust Trusted Publish (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      toolchain:
+        required: false
+        type: string
+        default: stable
+      working-directory:
+        required: false
+        type: string
+        default: '.'
+      publish-branch:
+        description: Branch allowed to publish
+        required: false
+        type: string
+        default: main
+      all-features:
+        required: false
+        type: boolean
+        default: true
+      msrv:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  verify:
+    name: verify
+    uses: ./.github/workflows/rust-ci.yml
+    with:
+      toolchain: ${{ inputs.toolchain }}
+      msrv: ${{ inputs.msrv }}
+      all-features: ${{ inputs.all-features }}
+      package: ${{ inputs.package }}
+      semver: ${{ inputs.package }}
+      working-directory: ${{ inputs.working-directory }}
+      audit: true
+      deny: true
+
+  dry-run:
+    name: dry-run
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      PACKAGE: ${{ inputs.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: publish-${{ inputs.package }}-${{ inputs.toolchain }}
+          save-if: false
+      - name: Publish dry-run
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          cargo publish --dry-run --package "$PACKAGE" "${args[@]}" --locked
+
+  publish:
+    name: publish
+    needs: dry-run
+    if: github.ref == format('refs/heads/{0}', inputs.publish-branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      PACKAGE: ${{ inputs.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: publish-${{ inputs.package }}-${{ inputs.toolchain }}
+          save-if: false
+      - name: Authenticate with crates.io (OIDC)
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --package "$PACKAGE" --locked
