@@ -23,6 +23,11 @@ on:
         required: false
         type: boolean
         default: true
+      all-features-targets:
+        description: Target selector for all-features clippy/test/doc (e.g. --all-targets or --lib)
+        required: false
+        type: string
+        default: '--all-targets'
       run-doc-tests:
         description: Run doctests (separate when nextest is used)
         required: false
@@ -128,14 +133,31 @@ jobs:
         if: inputs.deny
         run: cargo deny check advisories
 
-      - name: Clippy
+      - name: Clippy (default targets)
         shell: bash
         env:
           ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+          ALL_FEATURES_TARGETS: ${{ inputs.all-features-targets }}
           EXTRA_ARGS: ${{ inputs.extra-check-args }}
         run: |
           args=()
-          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${ALL_FEATURES}" ]]; then
+            args+=("${ALL_FEATURES}")
+            # shellcheck disable=SC2206
+            af_targets=(${ALL_FEATURES_TARGETS})
+          else
+            af_targets=(--all-targets)
+          fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo clippy --workspace "${af_targets[@]}" "${args[@]}" --locked -- -D warnings
+
+      - name: Clippy (all targets, no all-features)
+        if: inputs.all-features && inputs.all-features-targets != '--all-targets'
+        shell: bash
+        env:
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
           if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
           cargo clippy --workspace --all-targets "${args[@]}" --locked -- -D warnings
 
