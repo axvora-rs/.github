@@ -58,6 +58,7 @@ jobs:
       - name: Package contents
         shell: bash
         env:
+          PACKAGE: ${{ inputs.package }}
           ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
         run: |
           args=()
@@ -66,6 +67,7 @@ jobs:
       - name: Publish dry-run
         shell: bash
         env:
+          PACKAGE: ${{ inputs.package }}
           ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
         run: |
           args=()
