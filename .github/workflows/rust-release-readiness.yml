@@ -1,0 +1,73 @@
+name: Rust Release Readiness (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Package name to validate
+        required: true
+        type: string
+      toolchain:
+        required: false
+        type: string
+        default: stable
+      working-directory:
+        required: false
+        type: string
+        default: '.'
+      all-features:
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+          components: rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: readiness-${{ inputs.package }}-${{ inputs.toolchain }}
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Validate package metadata
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          cargo metadata --locked --format-version 1 --no-deps |
+            jq -e --arg package "$PACKAGE" '.packages | any(.name == $package and (.publish == null or (.publish | length > 0)))' > /dev/null
+      - name: Package contents
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          cargo package --list --package "$PACKAGE" "${args[@]}" --locked
+      - name: Publish dry-run
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          cargo publish --dry-run --package "$PACKAGE" "${args[@]}" --locked
