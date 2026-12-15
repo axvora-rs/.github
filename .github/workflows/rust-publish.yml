@@ -1,5 +1,9 @@
 name: Rust Trusted Publish (reusable)
 
+# Publishes one crate with crates.io Trusted Publishing (OIDC).
+# The caller must keep the workflow filename registered in crates.io and must
+# not add an `environment` unless crates.io is configured with one, because
+# crates.io validates the OIDC `workflow_ref` (caller) and `environment` claims.
 on:
   workflow_call:
     inputs:
@@ -33,10 +37,10 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  dry-run:
-    name: dry-run
+  package-check:
+    name: package-check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -54,6 +58,25 @@ jobs:
         with:
           key: publish-${{ inputs.package }}-${{ inputs.toolchain }}
           save-if: false
+      - name: Validate package metadata
+        shell: bash
+        run: |
+          cargo metadata --locked --format-version 1 --no-deps |
+            jq -e --arg package "$PACKAGE" \
+              '.packages | any(.name == $package and (.publish == null or (.publish | length > 0)))' > /dev/null
+      - name: Install cargo-semver-checks
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: Semver checks
+        shell: bash
+        run: |
+          status=$(curl -sS -A 'axvora-ci' -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/${PACKAGE}")
+          case "$status" in
+            200) cargo semver-checks --package "$PACKAGE" ;;
+            404) echo "::notice::${PACKAGE} is not published yet; skipping semver checks for the first release." ;;
+            *) echo "crates.io lookup for ${PACKAGE} failed (HTTP ${status})"; exit 1 ;;
+          esac
       - name: Publish dry-run
         shell: bash
         env:
@@ -65,13 +88,13 @@ jobs:
 
   publish:
     name: publish
-    needs: dry-run
+    needs: package-check
     if: github.ref == format('refs/heads/{0}', inputs.publish-branch)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: read
-      id-token: write
+      contents: read # checkout the verified commit
+      id-token: write # OIDC token for crates.io Trusted Publishing (this job only)
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
