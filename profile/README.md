@@ -2,6 +2,8 @@
 
 **The composable application ecosystem for Rust.**
 
+**Build backends. Not infrastructure.**
+
 Independent libraries. Unified contracts. Flexible deployment.
 
 [Framework](https://github.com/axvora-rs/axvora) · [Quickstart](https://github.com/axvora-rs/axvora#quickstart) · [Examples](https://github.com/axvora-rs/integration) · [Repositories](https://github.com/orgs/axvora-rs/repositories)

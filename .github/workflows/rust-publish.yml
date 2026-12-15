@@ -1,0 +1,121 @@
+name: Rust Trusted Publish (reusable)
+
+# Publishes one crate with crates.io Trusted Publishing (OIDC).
+# The caller must keep the workflow filename registered in crates.io and must
+# not add an `environment` unless crates.io is configured with one, because
+# crates.io validates the OIDC `workflow_ref` (caller) and `environment` claims.
+on:
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      toolchain:
+        required: false
+        type: string
+        default: stable
+      working-directory:
+        required: false
+        type: string
+        default: '.'
+      publish-branch:
+        description: Branch allowed to publish
+        required: false
+        type: string
+        default: main
+      all-features:
+        description: Use --all-features for the publish dry-run
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  package-check:
+    name: package-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      PACKAGE: ${{ inputs.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: publish-${{ inputs.package }}-${{ inputs.toolchain }}
+          save-if: false
+      - name: Validate package metadata
+        shell: bash
+        run: |
+          cargo metadata --locked --format-version 1 --no-deps |
+            jq -e --arg package "$PACKAGE" \
+              '.packages | any(.name == $package and (.publish == null or (.publish | length > 0)))' > /dev/null
+      - name: Install cargo-semver-checks
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: Semver checks
+        shell: bash
+        run: |
+          status=$(curl -sS -A 'axvora-ci' -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/${PACKAGE}")
+          case "$status" in
+            200) cargo semver-checks --package "$PACKAGE" ;;
+            404) echo "::notice::${PACKAGE} is not published yet; skipping semver checks for the first release." ;;
+            *) echo "crates.io lookup for ${PACKAGE} failed (HTTP ${status})"; exit 1 ;;
+          esac
+      - name: Publish dry-run
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.all-features && '--all-features' || '' }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          cargo publish --dry-run --package "$PACKAGE" "${args[@]}" --locked
+
+  publish:
+    name: publish
+    needs: package-check
+    if: github.ref == format('refs/heads/{0}', inputs.publish-branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # checkout the verified commit
+      id-token: write # OIDC token for crates.io Trusted Publishing (this job only)
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      PACKAGE: ${{ inputs.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: publish-${{ inputs.package }}-${{ inputs.toolchain }}
+          save-if: false
+      - name: Authenticate with crates.io (OIDC)
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --package "$PACKAGE" --locked

@@ -1,0 +1,360 @@
+name: Rust CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      toolchain:
+        description: Primary Rust toolchain
+        required: false
+        type: string
+        default: stable
+      msrv:
+        description: Minimum supported Rust version (empty to skip)
+        required: false
+        type: string
+        default: ''
+      components:
+        description: Rustup components
+        required: false
+        type: string
+        default: clippy,rustfmt
+      check-all-features:
+        description: Run an additional cargo check with --all-features
+        required: false
+        type: boolean
+        default: true
+      clippy-all-features:
+        description: Run clippy with --all-features (otherwise --all-targets only)
+        required: false
+        type: boolean
+        default: true
+      clippy-all-features-targets:
+        description: Target selector for the all-features clippy pass (e.g. --all-targets, --lib, --lib --bins)
+        required: false
+        type: string
+        default: '--all-targets'
+      clippy-all-targets:
+        description: Run a second clippy pass with --all-targets when the all-features pass uses narrower targets
+        required: false
+        type: boolean
+        default: true
+      test-all-features:
+        description: Run tests with --all-features
+        required: false
+        type: boolean
+        default: true
+      doc-all-features: 
+        description: Build docs with --all-features
+        required: false
+        type: boolean
+        default: true
+      package-args:
+        description: Extra args for cargo package (e.g. --all-features)
+        required: false
+        type: string
+        default: ''
+      package-verify:
+        description: Run cargo package (compile/verify the archive) instead of cargo package --list
+        required: false
+        type: boolean
+        default: false
+      run-doc-tests:
+        description: Run doctests separately when nextest is used (cargo test already includes them otherwise)
+        required: false
+        type: boolean
+        default: true
+      use-nextest:
+        description: Use cargo-nextest for tests
+        required: false
+        type: boolean
+        default: false
+      deny:
+        description: Run cargo-deny (licenses+advisories)
+        required: false
+        type: boolean
+        default: true
+      audit:
+        description: Run cargo-audit
+        required: false
+        type: boolean
+        default: true
+      semver:
+        description: Run cargo-semver-checks for package (empty to skip)
+        required: false
+        type: string
+        default: ''
+      package:
+        description: Package name for packaging/semver checks (empty = workspace)
+        required: false
+        type: string
+        default: ''
+      feature-checks:
+        description: 'JSON array of structured feature checks, e.g. [{"package":"axvora-db","features":"sqlite"}]'
+        required: false
+        type: string
+        default: '[]'
+      working-directory:
+        description: Working directory
+        required: false
+        type: string
+        default: '.'
+      extra-check-args:
+        description: Extra args appended to cargo check/clippy/test
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.toolchain }}
+          components: ${{ inputs.components }}
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ runner.os }}-${{ inputs.working-directory }}-${{ inputs.toolchain }}
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Install cargo-audit
+        if: inputs.audit
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-audit@0.23.0
+
+      - name: Audit dependencies
+        if: inputs.audit
+        run: cargo audit
+
+      - name: Install cargo-deny
+        if: inputs.deny
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Deny licenses
+        if: inputs.deny
+        run: cargo deny check licenses
+
+      - name: Deny advisories
+        if: inputs.deny
+        run: cargo deny check advisories
+
+      - name: Check
+        shell: bash
+        env:
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo check --workspace --all-targets "${args[@]}" --locked
+
+      - name: Check (all features)
+        if: inputs.check-all-features
+        shell: bash
+        env:
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo check --workspace --all-targets --all-features "${args[@]}" --locked
+
+      - name: Clippy
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.clippy-all-features && '--all-features' || '' }}
+          ALL_FEATURES_TARGETS: ${{ inputs.clippy-all-features-targets }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then
+            args+=("${ALL_FEATURES}")
+            # shellcheck disable=SC2206
+            clippy_targets=(${ALL_FEATURES_TARGETS})
+          else
+            clippy_targets=(--all-targets)
+          fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo clippy --workspace "${clippy_targets[@]}" "${args[@]}" --locked -- -D warnings
+
+      - name: Clippy (all targets)
+        if: inputs.clippy-all-targets && inputs.clippy-all-features && inputs.clippy-all-features-targets != '--all-targets'
+        shell: bash
+        env:
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo clippy --workspace --all-targets "${args[@]}" --locked -- -D warnings
+
+      - name: Install nextest
+        if: inputs.use-nextest
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.154
+
+      - name: Tests (nextest)
+        if: inputs.use-nextest
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.test-all-features && '--all-features' || '' }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo nextest run --workspace "${args[@]}" --locked
+
+      - name: Tests (cargo test)
+        if: ${{ !inputs.use-nextest }}
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.test-all-features && '--all-features' || '' }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo test --workspace "${args[@]}" --locked
+
+      - name: Doc tests
+        if: inputs.run-doc-tests && inputs.use-nextest
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.test-all-features && '--all-features' || '' }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo test --doc --workspace "${args[@]}" --locked
+
+      - name: Docs
+        shell: bash
+        env:
+          ALL_FEATURES: ${{ inputs.doc-all-features && '--all-features' || '' }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${ALL_FEATURES}" ]]; then args+=("${ALL_FEATURES}"); fi
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo doc --workspace "${args[@]}" --no-deps --locked
+
+      - name: Feature checks
+        if: inputs.feature-checks != '[]'
+        shell: bash
+        env:
+          FEATURE_CHECKS: ${{ inputs.feature-checks }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          checks = json.loads(os.environ['FEATURE_CHECKS'])
+          if not isinstance(checks, list):
+              sys.exit('feature-checks must be a JSON array')
+          for item in checks:
+              if not isinstance(item, dict):
+                  sys.exit('each feature check must be an object')
+              package = item.get('package')
+              features = item.get('features')
+              if not isinstance(package, str) or not package:
+                  sys.exit('each feature check needs a non-empty string "package"')
+              cmd = ['cargo', 'check', '-p', package, '--locked']
+              if features is not None:
+                  if not isinstance(features, str) or not features:
+                      sys.exit('"features" must be a non-empty string when present')
+                  cmd += ['--features', features]
+              print('+ ' + ' '.join(cmd), flush=True)
+              subprocess.run(cmd, check=True)
+          PY
+
+      - name: Package list (workspace)
+        if: inputs.package == '' && !inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --list --workspace ${PACKAGE_ARGS} --locked
+
+      - name: Package list (crate)
+        if: inputs.package != '' && !inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --list --package "$PACKAGE" ${PACKAGE_ARGS} --locked
+
+      - name: Package verify (workspace)
+        if: inputs.package == '' && inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --workspace ${PACKAGE_ARGS} --locked
+
+      - name: Package verify (crate)
+        if: inputs.package != '' && inputs.package-verify
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+          PACKAGE_ARGS: ${{ inputs.package-args }}
+        run: |
+          # shellcheck disable=SC2086
+          cargo package --package "$PACKAGE" ${PACKAGE_ARGS} --locked
+
+      - name: Install cargo-semver-checks
+        if: inputs.semver != ''
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-semver-checks@0.52.0
+
+      - name: Semver checks
+        if: inputs.semver != ''
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.semver }}
+        run: cargo semver-checks --package "$PACKAGE"
+
+      - name: MSRV check
+        if: inputs.msrv != ''
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ inputs.msrv }}
+
+      - name: Cargo check (MSRV)
+        if: inputs.msrv != ''
+        shell: bash
+        env:
+          MSRV: ${{ inputs.msrv }}
+          EXTRA_ARGS: ${{ inputs.extra-check-args }}
+        run: |
+          args=()
+          if [[ -n "${EXTRA_ARGS}" ]]; then read -r -a extra <<< "${EXTRA_ARGS}"; args+=("${extra[@]}"); fi
+          cargo +"$MSRV" check --workspace --all-targets --all-features "${args[@]}" --locked
