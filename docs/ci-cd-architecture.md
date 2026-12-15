@@ -11,7 +11,6 @@
 - `.github/workflows/rust-release-readiness.yml` - reusable package dry-run/readiness.
 - `.github/workflows/rust-publish.yml` - reusable Trusted Publishing (OIDC) with verify + package-check + publish gates.
 - `.github/workflows/workflow-lint.yml` - actionlint for this repo.
-- `actions/setup-rust/action.yml` - composite: dtolnay/rust-toolchain + Swatinem/rust-cache.
 
 ## Consumer pattern (per repo)
 ```yaml
