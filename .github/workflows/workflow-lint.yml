@@ -24,10 +24,11 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
-          curl -fsSLo /tmp/actionlint.tgz "${base}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -fsSLo /tmp/actionlint.txt "${base}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
-          (cd /tmp && grep "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint.txt | sha256sum -c -)
-          tar -xzf /tmp/actionlint.tgz -C /tmp actionlint
+          asset="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLo "/tmp/${asset}" "${base}/${asset}"
+          curl -fsSLo /tmp/checksums.txt "${base}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          (cd /tmp && grep "${asset}" checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${asset}" -C /tmp actionlint
           sudo install -m 0755 /tmp/actionlint /usr/local/bin/actionlint
       - name: actionlint
         run: actionlint -color
