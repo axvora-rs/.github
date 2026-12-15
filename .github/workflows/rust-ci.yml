@@ -282,7 +282,7 @@ jobs:
               features = item.get('features')
               if not isinstance(package, str) or not package:
                   sys.exit('each feature check needs a non-empty string "package"')
-              cmd = ['cargo', 'check', '-p', package]
+              cmd = ['cargo', 'check', '-p', package, '--locked']
               if features is not None:
                   if not isinstance(features, str) or not features:
                       sys.exit('"features" must be a non-empty string when present')
