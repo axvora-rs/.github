@@ -28,6 +28,11 @@ on:
         required: false
         type: boolean
         default: false
+      binary-compat-test:
+        description: Required integration test target for packages without a library
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -46,6 +51,7 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     env:
       PACKAGE: ${{ inputs.package }}
+      BINARY_COMPAT_TEST: ${{ inputs.binary-compat-test }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -68,14 +74,24 @@ jobs:
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-semver-checks@0.52.0
-      - name: Semver checks
+      - name: Semver and binary compatibility checks
         shell: bash
         run: |
+          set -euo pipefail
           status=$(curl -sS -A 'axvora-ci' -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/${PACKAGE}")
+          [[ "$status" == 200 || "$status" == 404 ]] || { echo "crates.io lookup failed (HTTP ${status})"; exit 1; }
+          metadata=$(cargo metadata --locked --format-version 1 --no-deps)
+          has_lib=$(jq -r --arg package "$PACKAGE" '.packages[] | select(.name == $package) | any(.targets[]; any(.kind[]; . == "lib" or . == "proc-macro"))' <<< "$metadata")
+          [[ "$has_lib" == true || "$has_lib" == false ]] || { echo 'Package target not found'; exit 1; }
+          if [[ "$has_lib" == false ]]; then
+            [[ "$BINARY_COMPAT_TEST" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'Binary packages require a compatibility test target'; exit 1; }
+            jq -e --arg package "$PACKAGE" '.packages[] | select(.name == $package) | any(.targets[]; any(.kind[]; . == "bin"))' <<< "$metadata" > /dev/null
+            cargo test --locked --all-features --package "$PACKAGE" --test "$BINARY_COMPAT_TEST"
+            exit 0
+          fi
           case "$status" in
             200) cargo semver-checks --package "$PACKAGE" ;;
             404) echo "::notice::${PACKAGE} is not published yet; skipping semver checks for the first release." ;;
-            *) echo "crates.io lookup for ${PACKAGE} failed (HTTP ${status})"; exit 1 ;;
           esac
       - name: Publish dry-run
         shell: bash
