@@ -28,3 +28,8 @@ deny **/.harness/tasks.json
 deny **/.harness/blockers.json
 deny **/.harness/lessons.json
 deny **/.harness/handoff.md
+
+deny note.md
+deny s.md
+deny **/note.md
+deny **/s.md
