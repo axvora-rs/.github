@@ -270,26 +270,37 @@ jobs:
           FEATURE_CHECKS: ${{ inputs.feature-checks }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, subprocess, sys
-          checks = json.loads(os.environ['FEATURE_CHECKS'])
-          if not isinstance(checks, list):
-              sys.exit('feature-checks must be a JSON array')
-          for item in checks:
-              if not isinstance(item, dict):
-                  sys.exit('each feature check must be an object')
-              package = item.get('package')
-              features = item.get('features')
-              if not isinstance(package, str) or not package:
-                  sys.exit('each feature check needs a non-empty string "package"')
-              cmd = ['cargo', 'check', '-p', package, '--locked']
-              if features is not None:
-                  if not isinstance(features, str) or not features:
-                      sys.exit('"features" must be a non-empty string when present')
-                  cmd += ['--features', features]
-              print('+ ' + ' '.join(cmd), flush=True)
-              subprocess.run(cmd, check=True)
-          PY
+          # Rust-only CI policy: parse feature-checks JSON with jq (no Python).
+          if ! echo "$FEATURE_CHECKS" | jq -e 'type == "array"' >/dev/null; then
+            echo 'feature-checks must be a JSON array' >&2
+            exit 1
+          fi
+          n="$(echo "$FEATURE_CHECKS" | jq 'length')"
+          i=0
+          while [ "$i" -lt "$n" ]; do
+            item="$(echo "$FEATURE_CHECKS" | jq -c ".[$i]")"
+            if ! echo "$item" | jq -e 'type == "object"' >/dev/null; then
+              echo 'each feature check must be an object' >&2
+              exit 1
+            fi
+            if ! echo "$item" | jq -e '.package | type == "string" and length > 0' >/dev/null; then
+              echo 'each feature check needs a non-empty string "package"' >&2
+              exit 1
+            fi
+            package="$(echo "$item" | jq -r '.package')"
+            cmd=(cargo check -p "$package" --locked)
+            if echo "$item" | jq -e 'has("features")' >/dev/null; then
+              if ! echo "$item" | jq -e '.features | type == "string" and length > 0' >/dev/null; then
+                echo '"features" must be a non-empty string when present' >&2
+                exit 1
+              fi
+              features="$(echo "$item" | jq -r '.features')"
+              cmd+=(--features "$features")
+            fi
+            printf '+'; printf '%q ' "${cmd[@]}"; printf '\n'
+            "${cmd[@]}"
+            i=$((i + 1))
+          done
 
       - name: Package list (workspace)
         if: inputs.package == '' && !inputs.package-verify
