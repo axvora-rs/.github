@@ -1,0 +1,9 @@
+# AXVORA public-secret gate. Keep upstream rules enabled and add one synthetic regression marker.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "axvora-synthetic-regression-canary"
+description = "Synthetic-only regression marker; never use for real credentials"
+regex = "AXVORA_TEST_SECRET_[A-F0-9]{32}"
+keywords = ["AXVORA_TEST_SECRET_"]
