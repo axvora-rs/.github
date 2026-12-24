@@ -1,22 +1,49 @@
+<div align="center">
+    
 # AXVORA
 
-**The composable application ecosystem for Rust.**
+**Build anywhere. Deploy anywhere. Own everything.**
 
-**Build backends. Not infrastructure.**
+The composable application foundation for Rust.
 
-Independent libraries. Unified contracts. Flexible deployment.
+Build backend applications, distributed systems and AI-enabled services with independent libraries, explicit contracts and infrastructure you control.
 
-[Framework](https://github.com/axvora-rs/axvora) · [Quickstart](https://github.com/axvora-rs/axvora#quickstart) · [Examples](https://github.com/axvora-rs/integration) · [Repositories](https://github.com/orgs/axvora-rs/repositories)
+[Framework](https://github.com/axvora-rs/axvora) · [Quickstart](https://github.com/axvora-rs/axvora#quickstart) · [Crates.io](https://crates.io/crates/axvora) · [Examples](https://github.com/axvora-rs/integration) · [Repositories](https://github.com/orgs/axvora-rs/repositories)
+</div>
 
 ---
 
-## Application infrastructure, without architectural lock-in.
+## Build the application. Compose the infrastructure.
 
-AXVORA provides a modular foundation for building backend applications, distributed systems and AI-enabled services in Rust.
+Your business logic should not be defined by your database, cloud provider, deployment topology or AI model.
 
-Rather than coupling business logic to a specific runtime, database or infrastructure provider, AXVORA separates application contracts, service composition and infrastructure implementations.
+AXVORA brings application infrastructure together through shared contracts while keeping individual capabilities independently usable. Adopt a single library in an existing Rust application or compose a broader application stack.
 
-Use individual libraries in an existing Rust application or combine them into a complete application framework.
+- **Start small.** Select the capabilities your application needs.
+- **Stay in control.** Keep infrastructure choices explicit and avoid mandatory hosted services as a design goal.
+- **Evolve deliberately.** Introduce distributed boundaries when the application needs them, not before.
+- **Build with evidence.** Treat tests, security controls and reproducible verification as engineering requirements.
+
+## From idea to operation
+
+AXVORA's developer-platform vision connects the entire application lifecycle for developers and AI coding agents.
+
+```mermaid
+flowchart LR
+    A[Discover] --> B[Create] --> C[Develop] --> D[Validate] --> E[Deploy] --> F[Evolve]
+    F --> C
+```
+
+| Stage | Direction |
+| :--- | :--- |
+| Discover | Explore capabilities, contracts and reference applications |
+| Create | Scaffold applications and select infrastructure capabilities |
+| Develop | Compose services, integrate providers and diagnose local failures |
+| Validate | Run component, architecture, security and integration checks |
+| Deploy | Produce reproducible artifacts for selected infrastructure |
+| Evolve | Upgrade dependencies, migrate providers and change deployment boundaries |
+
+This is the lifecycle direction, not a claim that every stage is fully automated today. Consult the framework and harness documentation for available commands and supported workflows.
 
 ## Architecture
 
@@ -172,7 +199,9 @@ See individual repositories for supported configurations and verification status
 | [integration](https://github.com/axvora-rs/integration) | Cross-library compatibility, reference applications and integration tests |
 | [studio](https://github.com/axvora-rs/studio) | Planned graphical developer experience and architecture exploration |
 
-## Security across application boundaries
+## Trust is engineered, not promised.
+
+### Security across application boundaries
 
 Security is treated as an application-wide architectural concern rather than an isolated middleware feature.
 
@@ -204,6 +233,14 @@ The security architecture combines:
 
 This is the intended integration model. Security guarantees apply only to verified implementations and operations routed through the relevant enforcement boundaries.
 
+### Privacy, sovereignty and compliance
+
+AXVORA aims to support data minimization, explicit data flows, controlled retention and deletion, sensitive-data redaction and infrastructure ownership. Compliance-oriented controls and evidence can help application teams evaluate their obligations; they do not establish legal compliance or certification.
+
+### Cryptographic agility
+
+The security direction includes established cryptographic implementations, explicit algorithm and key-management policies, migration paths and evaluation of post-quantum capabilities. Support for individual primitives does not imply end-to-end quantum resistance.
+
 ## AI as an application capability
 
 AI integrates with application services through explicit provider, retrieval and tool contracts rather than bypassing ordinary business logic.
@@ -226,6 +263,10 @@ flowchart LR
 AXVORA AI is designed to support model-independent applications, local and remote inference, structured outputs, retrieval, bounded agents and protocol interoperability.
 
 AI remains optional. Business services must remain usable without a model provider.
+
+### AI-assisted engineering
+
+The [Engineering Harness](https://github.com/axvora-rs/harness) addresses a different layer: helping developers and coding agents work with structured requirements, scoped context, explicit tool permissions and verification evidence. Runtime AI capabilities and development-time agents remain distinct. Generated configuration is not proof of effective runtime isolation.
 
 ## Engineering & Verification
 
@@ -253,12 +294,19 @@ Verification includes, where applicable:
 
 The Engineering Harness connects requirements, implementation tasks and verification evidence to support both human and AI-assisted development.
 
+## Performance and operational reliability
+
+**Built for performance. Designed for scale. Proven by evidence.**
+
+AXVORA's engineering direction prioritizes bounded resource usage, explicit failure semantics, cancellation, graceful shutdown, backpressure and measurable performance. Benchmark claims require documented workloads, versions, hardware and reproducible results.
+
+Deployment targets such as native binaries, OCI containers and Compose are part of the lifecycle direction. Kubernetes and other environments require configuration-specific validation. Distributed deployments must explicitly address network failures, consistency, service identity and observability.
+
 ## Getting started
 
 Explore the framework and reference applications:
 
 - [AXVORA Framework](https://github.com/axvora-rs/axvora)
-- [Minimal HTTP application](https://github.com/axvora-rs/integration/tree/main/examples/minimal)
 - [Integration and reference applications](https://github.com/axvora-rs/integration)
 
 Individual libraries are designed to remain usable outside the AXVORA runtime.
@@ -267,10 +315,18 @@ Individual libraries are designed to remain usable outside the AXVORA runtime.
 
 AXVORA is under active development. Public APIs, provider compatibility and deployment capabilities may evolve.
 
+The published release line and release-candidate status are tracked separately. Check [crates.io](https://crates.io/crates/axvora) and [GitHub releases](https://github.com/axvora-rs/axvora/releases) for available versions. A release candidate is not a published stable release.
+
 Compilation, fixture-based tests and live infrastructure verification represent different evidence levels. Production readiness must be evaluated for the specific capability and configuration.
 
 ---
 
-**Build the application. Compose the infrastructure.**
+## Contributing
 
-Rust · Open Source · Apache-2.0
+Explore the repository relevant to your use case. Reproducible bug reports, focused integration examples, documentation improvements and provider-specific test evidence are valuable contributions. Check each repository for its contribution and licensing requirements.
+
+---
+
+**Build modular. Compose freely. Deploy independently.**
+
+Rust · Open Source
