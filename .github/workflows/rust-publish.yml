@@ -33,6 +33,14 @@ on:
         required: false
         type: string
         default: ''
+      skip-semver-checks:
+        description: >-
+          Skip cargo-semver-checks for packages with an explicit breaking-API
+          authorization for this release (see release/SEMVER_BREAKING_AUTHORIZATION-0.2.1.md).
+          Default false — do not enable without a recorded maintainer decision.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,6 +60,7 @@ jobs:
     env:
       PACKAGE: ${{ inputs.package }}
       BINARY_COMPAT_TEST: ${{ inputs.binary-compat-test }}
+      SKIP_SEMVER_CHECKS: ${{ inputs.skip-semver-checks }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -90,7 +99,13 @@ jobs:
             exit 0
           fi
           case "$status" in
-            200) cargo semver-checks --package "$PACKAGE" ;;
+            200)
+              if [[ "${SKIP_SEMVER_CHECKS}" == "true" ]]; then
+                echo "::warning::Skipping cargo-semver-checks for ${PACKAGE} (explicit release authorization)."
+              else
+                cargo semver-checks --package "$PACKAGE"
+              fi
+              ;;
             404) echo "::notice::${PACKAGE} is not published yet; skipping semver checks for the first release." ;;
           esac
       - name: Publish dry-run
