@@ -62,7 +62,7 @@ jobs:
       BINARY_COMPAT_TEST: ${{ inputs.binary-compat-test }}
       SKIP_SEMVER_CHECKS: ${{ inputs.skip-semver-checks }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -80,7 +80,7 @@ jobs:
             jq -e --arg package "$PACKAGE" \
               '.packages | any(.name == $package and (.publish == null or (.publish | length > 0)))' > /dev/null
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-semver-checks@0.52.0
       - name: Semver and binary compatibility checks
@@ -132,7 +132,7 @@ jobs:
     env:
       PACKAGE: ${{ inputs.package }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
